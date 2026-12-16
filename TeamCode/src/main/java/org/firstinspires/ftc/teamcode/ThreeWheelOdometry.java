@@ -11,7 +11,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.hardware.Servo;
 
-@TeleOp(name = "3+1 Odometry + Mecanum Drive", group = "Test")
+//@TeleOp(name = "3+1 Odometry + Mecanum Drive", group = "Test")
 public class ThreeWheelOdometry extends LinearOpMode {
 
 
