@@ -9,9 +9,19 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.IMU;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import com.qualcomm.hardware.lynx.LynxModule;
+import com.qualcomm.robotcore.hardware.Servo;
 
 @TeleOp(name = "3+1 Odometry + Mecanum Drive", group = "Test")
 public class ThreeWheelOdometry extends LinearOpMode {
+
+
+    /*double turnToPosition(double Target) {
+        double turretPower = 0;
+        if (Target >= 1) {
+            turretPower = 1/Target;
+        }
+        return turretPower;
+    }*/
 
     // Motor & Encoder Names
 
@@ -19,6 +29,7 @@ public class ThreeWheelOdometry extends LinearOpMode {
     private static final String BACK_LEFT_NAME   = "back_left";   // Left Pod
     private static final String FRONT_RIGHT_NAME = "front_right"; // Right Pod
     private static final String BACK_RIGHT_NAME  = "back_right";  // Strafe Pod
+    private static final String TURRET_NAME = "turret";//axon turret
 
     // Encoder Signs (+X Forward, +Y Left, +CCW)
     private static final int LEFT_POD_DIR   = -1;
@@ -51,6 +62,8 @@ public class ThreeWheelOdometry extends LinearOpMode {
         DcMotorEx backLeft   = hardwareMap.get(DcMotorEx.class, BACK_LEFT_NAME);
         DcMotorEx frontRight = hardwareMap.get(DcMotorEx.class, FRONT_RIGHT_NAME);
         DcMotorEx backRight  = hardwareMap.get(DcMotorEx.class, BACK_RIGHT_NAME);
+
+        Servo turret = hardwareMap.get(Servo.class, TURRET_NAME);
 
         frontLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         backLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
@@ -160,6 +173,18 @@ public class ThreeWheelOdometry extends LinearOpMode {
                 fusedHeadingRad = 0.0;
             }
 
+            double targetPoseX = 10;
+            double targetPoseY = 10;
+
+            double currentPoseX = globalX;
+            double currentPoseY = globalY;
+
+            double targetAngle =  Math.atan2((targetPoseX - currentPoseX), (targetPoseY - currentPoseY));
+
+            double finalTarget = targetAngle - Math.toDegrees(fusedHeadingRad);// may need to adjust for the current turret position
+
+
+
             // 3. Telemetry
             telemetry.addData("X (Forward)", "%.1f mm (%.2f in)", globalX, globalX / 25.4);
             telemetry.addData("Y (Left)",    "%.1f mm (%.2f in)", globalY, globalY / 25.4);
@@ -167,6 +192,7 @@ public class ThreeWheelOdometry extends LinearOpMode {
             telemetry.addData("Ticks (L|R|S)", "%d | %d | %d", currLeft, currRight, currStrafe);
             telemetry.addLine("[RB] Slow Mode | [A] Zero Pose");
             telemetry.addData("dTheta: (I,O,F)", "%.4f° | %.4f° | %.4f°", dThetaImu, dThetaOdom, dThetaFused);
+            telemetry.addData("distance to target", finalTarget);
             telemetry.update();
         }
     }
