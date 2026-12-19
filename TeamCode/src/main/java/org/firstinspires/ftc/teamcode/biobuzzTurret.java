@@ -21,15 +21,13 @@ public class biobuzzTurret extends LinearOpMode {
 
     // --- SHOOTER CONSTANTS ---
     private static final double TICKS_PER_REV = 28.0; // REV HD Hex (41-1291) bare motor
-    private static final double TARGET_RPM = 3000.0;
-    private static final double TARGET_TICKS_PER_SEC = (TARGET_RPM / 60.0) * TICKS_PER_REV;
+    private double targetRPM = 3500.0;
 
-    // Starting PI + Feedforward gains
-    private static final double kP = 10.0;
-    private static final double kI = 0.5;
-    private static final double kD = 0.0;
-    private static final double kF = 32767.0 / 2800.0;
-
+    // Starting PI + Feedforward gains (non-final so they can be tuned live)
+    private double kP = 10.0;
+    private double kI = 0.5;
+    private double kD = 0.0;
+    private double kF = 32767.0 / 2800.0;
 
     // --- TURRET CONSTANTS (Default 360-deg Servo Mode) ---
     private static final double SERVO_MAX_DEGREES = 360.0;
@@ -60,7 +58,7 @@ public class biobuzzTurret extends LinearOpMode {
         // Center turret on Init
         turret.setPosition(targetServoPos);
 
-        telemetry.addLine("Ready! Hold A/Cross for shooter. Use Triggers to rotate turret.");
+        telemetry.addLine("Ready! Hold A for shooter. X/Y: RPM. D-Pad Up/Down: kP. Triggers: Turret.");
         telemetry.update();
 
         waitForStart();
@@ -70,9 +68,38 @@ public class biobuzzTurret extends LinearOpMode {
             double dt = loopTimer.seconds();
             loopTimer.reset();
 
+            // Adjust target RPM with X (+10) and Y (-10)
+            if (gamepad1.xWasReleased()) {
+                targetRPM += 10.0;
+            } else if (gamepad1.yWasReleased()) {
+                targetRPM -= 10.0;
+            }
+            targetRPM = Range.clip(targetRPM, 0.0, 6000.0);
+
+            // Adjust kP live with D-Pad Up (+0.5) and D-Pad Down (-0.5)
+            boolean pidChanged = false;
+            if (gamepad1.dpadUpWasReleased()) {
+                kP += 0.1;
+                pidChanged = true;
+            } else if (gamepad1.dpadDownWasReleased()) {
+                kP = Math.max(0.0, kP - 0.1);
+                pidChanged = true;
+            }
+
+            // Only push updated PIDF coefficients to the motor hub when a value changes
+            if (pidChanged) {
+                shooter.setPIDFCoefficients(
+                        DcMotor.RunMode.RUN_USING_ENCODER,
+                        new PIDFCoefficients(kP, kI, kD, kF)
+                );
+            }
+
+            // Recalculate target ticks per second every loop so RPM changes take effect
+            double targetTicksPerSec = (targetRPM / 60.0) * TICKS_PER_REV;
+
             // 1. SHOOTER CONTROL (Hold 'A' / 'Cross')
             if (gamepad1.a) {
-                shooter.setVelocity(TARGET_TICKS_PER_SEC);
+                shooter.setVelocity(targetTicksPerSec);
             } else {
                 shooter.setVelocity(0.0);
             }
@@ -91,8 +118,8 @@ public class biobuzzTurret extends LinearOpMode {
             targetServoPos = Range.clip(targetServoPos + posDelta, 0.0, 1.0);
             turret.setPosition(targetServoPos);
 
-            // Press 'Y' / 'Triangle' to re-center turret to 0 degrees
-            if (gamepad1.y) {
+            // Press 'B' / 'Circle' to re-center turret to 0 degrees
+            if (gamepad1.b) {
                 targetServoPos = 0.5;
             }
 
@@ -101,8 +128,9 @@ public class biobuzzTurret extends LinearOpMode {
 
             // 4. TELEMETRY
             telemetry.addData("Shooter Active", gamepad1.a ? "YES" : "NO");
-            telemetry.addData("Target Motor RPM", "%.0f RPM", TARGET_RPM);
+            telemetry.addData("Target Motor RPM", "%.0f RPM", targetRPM);
             telemetry.addData("Actual Motor RPM", "%.1f RPM", currentMotorRPM);
+            telemetry.addData("Shooter kP", "%.2f", kP);
             telemetry.addLine("-------------------------");
             telemetry.addData("Turret Heading", "%.1f deg", turretHeading);
             telemetry.addData("Servo Position (0-1)", "%.3f", targetServoPos);
